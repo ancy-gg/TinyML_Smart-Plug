@@ -55,7 +55,7 @@ $$V_\text{cal} = 1.22081\times10^{-6}V_m^3 - 5.03178\times10^{-4}V_m^2 + 1.05726
 
 $$I_\text{cal} = 5.56854\times10^{-4}I_m^3 - 2.98472\times10^{-3}I_m^2 + 1.25081I_m - 0.0275572, \tag{3}$$
 
-where $V_m$ and $I_m$ are the uncorrected RMS values. The thermistor resistance was converted to temperature with the Beta equation ($\beta = 4050$, $R_0 = 10$ kΩ at 298.15 K) and filtered with a 3 s time constant. After calibration, each channel was revalidated at ten points against a Fluke 115 true-RMS multimeter (Fluke Corporation, USA) for voltage, an Ingco clamp meter [[AUTHOR: model, country]] for current, and an infrared thermometer [[AUTHOR: make, model, country]] at the thermistor location. Errors were summarized by mean absolute error (MAE) and root-mean-square error (RMSE).
+where $V_m$ and $I_m$ are the uncorrected RMS values. The thermistor resistance was converted to temperature with the Beta equation ($\beta = 4050$, $R_0 = 10$ kΩ at 298.15 K) and filtered with a 3 s time constant. After calibration, each channel was revalidated at ten points against a Fluke 115 true-RMS multimeter (Fluke Corporation, USA) for voltage, an Ingco 600 A AC clamp meter (Ingco, China) [[AUTHOR: model number]] for current, and a handheld infrared thermometer set to emissivity 0.95 [[AUTHOR: make, model, country]] at the thermistor location. Errors were summarized by mean absolute error (MAE) and root-mean-square error (RMSE).
 
 ## Overload protection
 
@@ -105,13 +105,13 @@ Second, a Random Forest classified each frame as arc or normal [@Breiman2001Rand
 
 $$L_\text{ratio} = \frac{100}{N}\sum_{n=0}^{N-1}\mathbf{1}\left(|i_c[n]| \le I_\text{low}\right), \quad I_\text{low} = \max\left(0.035,\ 0.06\max(I_\text{rms}, 0.10)\right), \tag{9}$$
 
-where $i_c[n]$ is the cleaned current sample and $N = 512$. The arc probability threshold was 0.48 for an accepted context and 0.78 for an unknown context, which additionally required at least three corroborating feature votes. To prevent a single arc-like frame from tripping the relay, the classifier output $\hat{y}$ fed a leaky counter:
+where $i_c[n]$ is the cleaned current sample and $N = 512$. The arc probability threshold was 0.48 for accepted resistive, inductive-motor, and brushed-motor contexts and 0.78 for an unknown context, which additionally required at least three corroborating feature votes. For the rectifier, phase-controlled, and mixed families, whose arc data were too sparse, the firmware set thresholds above 1, so arc trips were suppressed in those contexts. To prevent a single arc-like frame from tripping the relay, the classifier output $\hat{y}$ fed a leaky counter:
 
 $$C_\text{arc}[k] = \begin{cases} \min(16,\ C_\text{arc}[k-1]+2), & \hat{y}[k] = 1 \\ \max(0,\ C_\text{arc}[k-1]-6), & \hat{y}[k] = 0 \end{cases} \tag{10}$$
 
 The relay tripped when $C_\text{arc} \ge 8$.
 
-Training data came from firmware logs of start-up, steady, and induced-arc sessions recorded on 10 appliances spanning resistive, inductive-motor, brushed-motor, rectifier, phase-controlled, and mixed loads. Arc events were induced with a stepper-motor-driven electrode gap placed in series with the load [[AUTHOR: describe electrode material, gap range, and motion profile]]. Arc events were labeled manually from the logged waveforms. Because manual marks only approximate the arc onset, neighboring frames received soft arc weights. After cleaning, 49,296 frames remained, of which 283 (0.58%) were marked arc onsets; with soft-labeled neighbors included, the arc-training view contained 30,821 frames. [[AUTHOR: confirm this reconciliation of the 283 and 30,821 counts.]] The data were split into 35,512 training, 9,434 validation, and 10,268 test frames, and the forest was tuned by five-fold cross-validation in scikit-learn [@Pedregosa2011Sklearn]. The selected forest had 160 trees, a maximum depth of 16, a minimum leaf size of 4, a minimum split size of 12, a maximum feature fraction of 0.35, and the entropy criterion. It was exported to the firmware as a C header.
+Training data came from firmware logs of start-up, steady, and induced-arc sessions recorded on 10 appliances spanning resistive, inductive-motor, brushed-motor, rectifier, phase-controlled, and mixed loads. Arcs were induced with a purpose-built generator placed in series with the load. A four-phase stepper motor, commanded over Wi-Fi from a laptop, drove a moving electrode against a fixed electrode to repeatedly open and close the contact gap, following the series-interruption principle of motorized laboratory arc platforms. [[AUTHOR: add electrode material and the gap travel in mm.]] All live tests were run under the supervision of university facilities personnel, with an accessible breaker, an arc containment cover, and personal protective equipment. Arc events were labeled manually from the logged waveforms. Because manual marks only approximate the arc onset, neighboring frames received soft arc weights. After cleaning, 49,296 frames remained. The 18,475 start-segment frames trained the context model, and the 30,821 steady and arc-segment frames trained the arc model. Only 283 frames (0.58% of the cleaned data) carried a manual arc mark. The marked frame plus one frame before and three after it were treated as soft positives. The data were split by session into training, validation, and test sets, and the forest was tuned by five-fold cross-validation in scikit-learn [@Pedregosa2011Sklearn]. The deployed forest contained 280 trees and was exported to the firmware as a C header. [[AUTHOR: the training report in the repository (160 trees, 12 inputs, split of 35,512/9,434/10,268 frames, threshold 0.25) belongs to the archived gen0 model, not to the deployed 13-input, 280-tree model in firmware v7.8.2. Locate or regenerate the report for the deployed model and insert its split sizes and hyperparameters here.]]
 
 The deployed pipeline was then evaluated live on the prototype (Figure 3b) with 10 arc trials and 10 normal trials per appliance on 10 appliances, for 200 trials in total. Five appliances were among those recorded for training: a water heater, a halogen lamp, an electric kettle, a 40 W stand fan, and a handheld vacuum. The other five were never seen in training: a vacuum cleaner, an angle grinder, a bench cutter, an impact drill, and a heat gun. A relay trip during an arc trial was a true positive, and a trip during a normal trial was a false positive. Accuracy, precision, recall, and F1-score were computed from the trial outcomes.
 
@@ -145,24 +145,24 @@ Table 2. *Overload trials.*
 
 ## Socket-heating protection
 
-Table 3 and Figure 4 show that socket condition changed the thermal outcome at the same current. To compare heating rates, the time for each socket's thermistor to reach a common 38.2 °C reading was recorded. At about 9 A, the corroded socket reached it in 48 min, compared with 100 min for the normal socket. At about 11 A, the times were 7 min and 54 min. At about 7 A, only the corroded socket tripped. In the most severe case (about 13 A, corroded), the estimate reached 40.0 °C and the relay opened after 5 min, by which time the infrared terminal reading was already 56.0 °C.
+Table 3 and Figure 4 show that socket condition changed the thermal outcome at the same current. To compare heating rates, the time for each socket's thermistor to reach a common 38.2 °C reading was recorded. At about 9 A, the corroded socket reached it in 48 min, compared with 100 min for the normal socket. At about 11 A, the times were 7 min and 54 min. The relay trip times followed the same order: 52 min versus 120 min at about 9 A, 7 min versus 58 min at about 11 A, and 5 min versus 46 min at about 13 A. At about 7 A, only the corroded socket tripped (105 min). In the most severe case (about 13 A, corroded), the relay opened after 5 min, by which time the infrared terminal reading was already 56.0 °C.
 
-| Load | Socket | Mean (A) | Time to 38.2 °C (thermistor) | Final estimate (°C) | IR terminal (°C) | Relay trip |
+| Load | Socket | Mean (A) | Time to 38.2 °C (min) | Trip time (min) | Estimate at last reading (°C) | IR terminal (°C) |
 |:--|:--|:--|:--|:--|:--|:--|
-| WH | Normal | 5.17 | – | 32.7 | 33.8 | No |
-| WH | Corroded | 4.85 | – | 36.7 | 38.5 | No |
-| WH + 1 lamp | Normal | 7.11 | – | 38.1 | 40.3 | No |
-| WH + 1 lamp | Corroded | 7.10 | 100 | 39.8 | 42.4 | Yes |
-| WH + 2 lamps | Normal | 9.06 | 100 | 40.0 | 43.2 | Yes (120) |
-| WH + 2 lamps | Corroded | 9.04 | 48 | 40.0 | 44.1 | Yes (52) |
-| WH + 3 lamps | Normal | 11.07 | 54 | 39.9 | 43.9 | Yes |
-| WH + 3 lamps | Corroded | 11.14 | 7 | 39.7 | 55.0 | Yes |
-| WH + 4 lamps | Normal | 13.02 | 44 | 39.9 | 45.0 | Yes |
-| WH + 4 lamps | Corroded | 13.08 | 5 | 40.0 | 56.0 | Yes (5) |
+| WH | Normal | 5.17 | – | No trip | 32.7 | 33.8 |
+| WH | Corroded | 4.85 | – | No trip | 36.7 | 38.5 |
+| WH + 1 lamp | Normal | 7.11 | – | No trip | 38.1 | 40.3 |
+| WH + 1 lamp | Corroded | 7.10 | 100 | 105 | 39.8 | 42.4 |
+| WH + 2 lamps | Normal | 9.06 | 100 | 120 | 40.0 | 43.2 |
+| WH + 2 lamps | Corroded | 9.04 | 48 | 52 | 40.0 | 44.1 |
+| WH + 3 lamps | Normal | 11.07 | 54 | 58 | 39.9 | 43.9 |
+| WH + 3 lamps | Corroded | 11.14 | 7 | 7 | 39.7 | 55.0 |
+| WH + 4 lamps | Normal | 13.02 | 44 | 46 | 39.9 | 45.0 |
+| WH + 4 lamps | Corroded | 13.08 | 5 | 5 | 40.0 | 56.0 |
 
-Table 3. *Socket-heating protection trials. Times are in minutes; a dash means the level was not reached during the trial. WH = water heater.*
+Table 3. *Socket-heating protection trials. WH = water heater; a dash means the level was not reached. Readings were logged every 1 to 5 min, so the trip time is the last logged reading before the relay opened; the trip occurred within the following interval, which is why some estimates at the last reading are just below 40.0 °C.*
 
-[[AUTHOR: several tripped rows show a final logged estimate below 40.0 °C (39.7–39.9 °C), and four rows have no recorded trip time. A reviewer will question this. Please confirm whether the trip was evaluated on the firmware's internal estimate, which updates faster than the 10 s cloud log, and add the missing trip times from the records in Appendix D.]]
+
 
 ![](figures/socket_heating_11a.png){width=48%} ![](figures/socket_heating_13a.png){width=48%}
 
@@ -186,11 +186,11 @@ Table 4. *Trial-level series arc results (10 arc and 10 normal trials per applia
 
 Every error came from a brushed or universal motor. The handheld vacuum, vacuum cleaner, angle grinder, and bench cutter each missed one arc, and the impact drill produced the only false trip. All resistive loads and the inductive fan were classified perfectly. This pattern agrees with the physics of the features. Commutation in brushed motors produces harmonic content, spectral flux, and current irregularity in healthy operation, which overlap with the disturbance features, while a resistive load has a clean waveform in which conduction gaps stand out. Load context reduces this overlap but cannot remove it with the present data, in line with load-monitoring studies showing wide variation of current signatures within a family [@Medico2020PLAID; @Shareef2023NILM].
 
-At the frame level, the exported forest scored 10,173 true negatives, 5 false positives, 25 false negatives, and 65 true positives on the 10,268 held-out frames. This corresponds to a precision of 92.86% and a recall of 72.22% (F1-score 81.25%). The trial-level recall is higher because an arc event spans many frames. The counter in Eq. 10 needs only a short run of positive frames to trip, while isolated false positives decay quickly (each normal frame removes three times what an arc frame adds). Frame-level and trial-level metrics therefore answer different questions, and only the trial-level result describes the protective behavior of the device. The frame-level recall still shows that a meaningful share of arc frames looks normal to the model, which supports collecting more varied arc data.
+Trial-level recall is higher than per-frame recall would suggest, because an arc event spans many frames. The counter in Eq. 10 needs only a short run of positive frames to trip, while isolated false positives decay quickly (each normal frame removes three times what an arc frame adds). Only the trial-level result describes the protective behavior of the device. [[AUTHOR: add held-out frame-level and event-level metrics for the deployed model once its training report is located; the thesis values (recall 72.22%, F1 81.25%) are from the archived gen0 model.]]
 
 ## Limitations
 
-All results come from bench tests under controlled conditions. The arc evaluation used 10 appliances and a single arc generator, and it did not include rectifier, dimmer, or mixed electronic loads, which are common nuisance sources. The heating trials used one artificially corroded socket and one thermistor location. The thermal constants were fitted on the same characterization campaign used to set the threshold, so independent validation on other sockets is still needed. The 40 °C threshold is a prototype setting. Certification-oriented testing, including creepage and clearance, relay endurance, electromagnetic compatibility, and abnormal-operation tests, was outside the scope of this study.
+All results come from bench tests under controlled conditions. The arc evaluation used 10 appliances and a single arc generator, and it did not include rectifier, dimmer, or mixed electronic loads, which are common nuisance sources. Arc trips are currently suppressed when the context model assigns one of those families. The heating trials used one artificially corroded socket and one thermistor location. The thermal constants were fitted on the same characterization campaign used to set the threshold, so independent validation on other sockets is still needed. The 40 °C threshold is a prototype setting. Certification-oriented testing, including creepage and clearance, relay endurance, electromagnetic compatibility, and abnormal-operation tests, was outside the scope of this study.
 
 # Conclusion and Recommendations
 
