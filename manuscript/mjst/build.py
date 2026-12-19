@@ -62,9 +62,23 @@ src = (here / "manuscript.md").read_text(encoding="utf-8")
 src = re.sub(r"\[\[AUTHOR:\s*(.*?)\]\]", lambda m: "[**AUTHOR NOTE:** " + m.group(1) + "]{custom-style=\"AuthorNote\"}", src, flags=re.S)
 # Display equations become "EQNUMn $$...$$" paragraphs; step 3 turns each into a borderless
 # table row: [spacer | centred display equation | (n) at the right margin].
-src = re.sub(r"\$\$(.*?)\s*\\tag\{(\d+)\}\s*\$\$", lambda m: "EQNUM" + m.group(2) + "EQEND $$" + m.group(1).strip() + "$$", src, flags=re.S)
+# Default: native, editable Word equations (for desktop Word; a Word-exported PDF goes with it).
+# python3 build.py --image-equations writes a viewer-proof copy instead: inline math as plain
+# formatted text and numbered equations as 600-dpi LaTeX images (not editable), saved as
+# MJST_Manuscript_TinyML_Smart_Plug_image-equations.docx.
+import sys
+EDITABLE = "--image-equations" not in sys.argv
+if EDITABLE:
+    src = re.sub(r"\$\$(.*?)\s*\\tag\{(\d+)\}\s*\$\$", lambda m: "EQNUM" + m.group(2) + "EQEND $$" + m.group(1).strip() + "$$", src, flags=re.S)
+else:
+    from mathtext import inline_to_markdown, render_display
+    def disp(m):
+        png, w, h = render_display(m.group(1).strip(), here / "eqimg")
+        return "EQNUM%sEQEND ![](eqimg/%s){width=%.3fin height=%.3fin}" % (m.group(2), png.name, w, h)
+    src = re.sub(r"\$\$(.*?)\s*\\tag\{(\d+)\}\s*\$\$", disp, src, flags=re.S)
+    src = re.sub(r"(?<![\\$])\$([^$\n]+?)\$", lambda m: inline_to_markdown(m.group(1)), src)
 tmp = here / "_build.md"; tmp.write_text(src, encoding="utf-8")
-out = here / "MJST_Manuscript_TinyML_Smart_Plug.docx"
+out = here / ("MJST_Manuscript_TinyML_Smart_Plug.docx" if EDITABLE else "MJST_Manuscript_TinyML_Smart_Plug_image-equations.docx")
 subprocess.run(["pandoc", str(tmp.name), "-o", str(out.name), "--citeproc", "--reference-doc", "reference.docx",
                 "--resource-path", "."], check=True, cwd=here)
 tmp.unlink()
@@ -256,17 +270,21 @@ for p in list(body.iter(qn("w:p"))):
     m = re.match(r"\s*EQNUM(\d+)EQEND", txt)
     if not m: continue
     omp = p.find(".//" + qn("m:oMathPara"))
-    if omp is None:   # pandoc puts display math in its own paragraph after the marker
+    if omp is None and p.find(".//" + qn("w:drawing")) is not None:   # image equation
+        content = [r for r in p.findall(qn("w:r")) if r.find(".//" + qn("w:drawing")) is not None]
+    elif omp is None:   # pandoc puts display math in its own paragraph after the marker
         nxt = p.getnext()
         omp = nxt.find(".//" + qn("m:oMathPara")) if nxt is not None else None
         assert omp is not None, "equation %s lost its display math" % m.group(1)
         assert "".join(t.text or "" for t in nxt.iter(qn("w:t"))).strip() == "", "text beside equation " + m.group(1)
         nxt.getparent().remove(nxt)
-    ppr = omp.find(qn("m:oMathParaPr"))
-    if ppr is None:
-        ppr = el("m:oMathParaPr"); omp.insert(0, ppr)
-    for j in ppr.findall(qn("m:jc")): ppr.remove(j)
-    ppr.append(el("m:jc", m_val="center"))
+    if omp is not None:
+        ppr = omp.find(qn("m:oMathParaPr"))
+        if ppr is None:
+            ppr = el("m:oMathParaPr"); omp.insert(0, ppr)
+        for j in ppr.findall(qn("m:jc")): ppr.remove(j)
+        ppr.append(el("m:jc", m_val="center"))
+        content = [omp]
     num = el("w:r"); rpr = el("w:rPr"); num.append(rpr)
     rpr.append(el("w:rFonts", w_ascii="Times New Roman", w_hAnsi="Times New Roman", w_cs="Times New Roman"))
     rpr.append(el("w:sz", w_val="20"))
@@ -290,7 +308,7 @@ for p in list(body.iter(qn("w:p"))):
     tr = el("w:tr"); trPr = el("w:trPr"); tr.append(trPr)
     trPr.append(el("w:cantSplit"))
     tr.append(cell(cols[0], [], "left"))
-    tr.append(cell(cols[1], [omp], "center"))
+    tr.append(cell(cols[1], content, "center"))
     tr.append(cell(cols[2], [num], "right"))
     tbl.append(tr)
     p.addprevious(tbl)

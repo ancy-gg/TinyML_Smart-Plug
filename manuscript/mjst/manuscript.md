@@ -95,7 +95,7 @@ First, a load-context model classified the connected appliance family during the
 
 $$p_c = \frac{\exp(-d_c^2)}{\sum_{j=1}^{C}\exp(-d_j^2)}. \tag{7}$$
 
-A family was accepted only when $\max_c p_c \ge 0.45$; otherwise the context remained unknown. Context matters because harmonic content and spectral variation that are normal for a brushed motor are abnormal for a resistive heater.
+A family was accepted only when $\max_c\, p_c \ge 0.45$; otherwise the context remained unknown. Context matters because harmonic content and spectral variation that are normal for a brushed motor are abnormal for a resistive heater.
 
 Second, a Random Forest classified each frame as arc or normal [@Breiman2001RandomForests]. Its 13 inputs were six waveform features and seven context fields (six one-hot family indicators and the context confidence). The waveform features captured three kinds of arc evidence: conduction gaps (longest low-current run, zero-dwell ratio, and low-current ratio), departure from the recent healthy baseline (absolute RMS-current z-score), and nonstationary disturbance (midband residual ratio and mid/high-frequency spectral flux). These indicators are well established for series arcs [@Zhao2022SeriesArc; @Gong2022SeriesArc; @Chen2024LightweightArc]. For example, the low-current ratio is
 

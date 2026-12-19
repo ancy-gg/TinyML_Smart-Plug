@@ -2,3 +2,5 @@ _build.md
 reference.docx
 *.pdf
 __pycache__/
+!MJST_Manuscript_TinyML_Smart_Plug.pdf
+eqimg/
