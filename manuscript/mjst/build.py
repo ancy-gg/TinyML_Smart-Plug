@@ -127,6 +127,9 @@ for t in d.tables:
         trPr = r._tr.get_or_add_trPr()
         trPr.append(trPr.makeelement(qn("w:cantSplit"), {}))
         if k == 0: trPr.append(trPr.makeelement(qn("w:tblHeader"), {}))
+for p in d.paragraphs:   # keep every picture with its caption
+    if p._p.find(".//" + qn("w:drawing")) is not None:
+        p.paragraph_format.keep_with_next = True
 for t in d.tables:   # breathing room after each data table
     nxt = t._tbl.getnext()
     if nxt is not None and nxt.tag == qn("w:p"):

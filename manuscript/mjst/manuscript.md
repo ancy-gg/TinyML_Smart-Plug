@@ -81,9 +81,7 @@ where $x_i$ is the predictor rise and $y_i$ is the reference rise. Where the the
 
 Matched trials were run on a normal socket and on a socket with deliberately corroded contacts, using a water heater alone and with one to four 500 W halogen lamps (about 5 A to 13 A). Each trial recorded the thermistor reading, the estimated socket temperature, an infrared terminal reading, and relay state over time (Figure 3a). The corroded socket provided an accelerated laboratory comparison and is not a replica of field-aged contacts.
 
-![](figures/socket_heating_setup_blurred.png){width=60%}
-
-![](figures/series_arc_setup.png){width=60%}
+![](figures/socket_heating_setup_blurred.png){width=48%} ![](figures/series_arc_setup.png){width=48%}
 
 ::: {custom-style="Image Caption"}
 Figure 3. Bench setups for (a) socket-heating validation and (b) series-arc validation.
