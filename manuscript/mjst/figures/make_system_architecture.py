@@ -18,7 +18,7 @@ def arrow(p, q, ls="-", both=False):
     ax.add_patch(FancyArrowPatch(p, q, arrowstyle=("<|-|>" if both else "-|>"), mutation_scale=8, lw=0.9, color="black", ls=ls, shrinkA=0, shrinkB=0))
 # smart plug enclosure
 ax.add_patch(FancyBboxPatch((0.05, 1.32), W - 0.1, 2.38, boxstyle="round,pad=0,rounding_size=0.06", fc="white", ec="black", lw=1.2))
-ax.text(0.15, 3.58, "Smart plug: all protection decisions are made on the device", ha="left", va="center", fontsize=8.5, weight="bold")
+ax.text(0.15, 3.58, "Physical device", ha="left", va="center", fontsize=8.5, weight="bold")
 # sensing column
 sx, sw, sh = 0.18, 1.6, 0.56
 v = box(sx, 2.78, sw, sh, "Voltage sensing\nZMPT101B transformer")
@@ -39,7 +39,7 @@ arrow((ox + ow / 2, 2.78), (ox + ow / 2, 2.68))
 # mains path
 ax.text(ox + ow / 2, 1.99 - 0.0, "", ha="center")
 # cloud chain
-ax.text(W/2, 0.1, "Cloud services (dashed): monitoring, logging, and labeling only; no protection role", ha="center", va="center", fontsize=8.5, weight="bold")
+ax.text(W/2, 0.1, "Cloud", ha="center", va="center", fontsize=8.5, weight="bold")
 cy, chh = 0.3, 0.66
 g = box(0.18, cy, 1.6, chh, "Wi-Fi link\nTelemetry upload,\ncommands to the device", ls="--")
 f = box(2.12, cy, 1.86, chh, "Firebase database\nLogged readings, fault\nevents, waveform frames", ls="--")
