@@ -157,7 +157,8 @@ for tag in ("w:compat", "m:mathPr"):
     for old in st.findall(qn(tag)): st.remove(old)
 compat = el("w:compat")
 for name, val in (("compatibilityMode", "15"), ("overrideTableStyleFontSizeAndJustification", "1"),
-                  ("enableOpenTypeFeatures", "1"), ("doNotFlipMirrorIndents", "1")):
+                  ("enableOpenTypeFeatures", "1"), ("doNotFlipMirrorIndents", "1"),
+                  ("differentiateMultirowTableHeaders", "1"), ("useWord2013TrackBottomHyphenation", "1")):
     compat.append(el("w:compatSetting", w_name=name, w_uri="http://schemas.microsoft.com/office/word", w_val=val))
 mathPr = el("m:mathPr")
 for tag, val in (("m:mathFont", "Cambria Math"), ("m:brkBin", "before"), ("m:brkBinSub", "--"), ("m:smallFrac", "0")):
@@ -174,6 +175,52 @@ if rsids is not None:
     rsids.addprevious(compat); rsids.addnext(mathPr)
 else:
     anchor.addprevious(compat); anchor.addprevious(mathPr)
+# write OMML the way desktop Word does; Word for the web shows "[Equation]" or overlapping
+# math for pandoc's bare OMML (no m:ctrlPr, empty m:sepChr, m:plcHide "on", split m:mc).
+body = d.element.body
+PR = {"sSub": "sSubPr", "sSup": "sSupPr", "sSubSup": "sSubSupPr", "sPre": "sPrePr", "f": "fPr",
+      "d": "dPr", "nary": "naryPr", "rad": "radPr", "acc": "accPr", "m": "mPr", "func": "funcPr",
+      "limLow": "limLowPr", "limUpp": "limUppPr", "bar": "barPr", "groupChr": "groupChrPr",
+      "eqArr": "eqArrPr", "box": "boxPr", "borderBox": "borderBoxPr", "phant": "phantPr"}
+def ctrlPr():
+    c = el("m:ctrlPr"); r = el("w:rPr"); c.append(r)
+    r.append(el("w:rFonts", w_ascii="Cambria Math", w_hAnsi="Cambria Math")); return c
+for name, prname in PR.items():
+    for node in list(body.iter(qn("m:" + name))):
+        pr = node.find(qn("m:" + prname))
+        if pr is None:
+            pr = el("m:" + prname); node.insert(0, pr)
+        if name == "d":
+            for tag in ("m:sepChr", "m:grow"):
+                for e in pr.findall(qn(tag)): pr.remove(e)
+            beg, end = pr.find(qn("m:begChr")), pr.find(qn("m:endChr"))
+            if beg is not None and end is not None and beg.get(qn("m:val")) == "(" and end.get(qn("m:val")) == ")":
+                pr.remove(beg); pr.remove(end)
+        if name == "m":
+            for e in pr.findall(qn("m:baseJc")): pr.remove(e)
+            for e in pr.findall(qn("m:plcHide")): e.set(qn("m:val"), "1")
+            mcs = pr.find(qn("m:mcs"))
+            if mcs is not None:
+                merged = []
+                for mc in mcs.findall(qn("m:mc")):
+                    mcPr = mc.find(qn("m:mcPr"))
+                    jc = mcPr.find(qn("m:mcJc")); cnt = mcPr.find(qn("m:count"))
+                    jv = jc.get(qn("m:val")) if jc is not None else "center"
+                    cv = int(cnt.get(qn("m:val"))) if cnt is not None else 1
+                    if merged and merged[-1][0] == jv: merged[-1][1] += cv
+                    else: merged.append([jv, cv])
+                    mcs.remove(mc)
+                for jv, cv in merged:
+                    mc = el("m:mc"); mcPr = el("m:mcPr"); mc.append(mcPr)
+                    mcPr.append(el("m:count", m_val=str(cv))); mcPr.append(el("m:mcJc", m_val=jv))
+                    mcs.append(mc)
+        for e in pr.findall(qn("m:ctrlPr")): pr.remove(e)
+        pr.append(ctrlPr())
+for mrpr in body.iter(qn("m:rPr")):   # Word drops sty=p on normal-text runs
+    if mrpr.find(qn("m:nor")) is not None:
+        for e in mrpr.findall(qn("m:sty")): mrpr.remove(e)
+for mt in body.iter(qn("m:t")):
+    if mt.text and "\u2212" in mt.text: mt.text = mt.text.replace("\u2212", "-")
 # every math run in Cambria Math, 10 pt
 body = d.element.body
 for mr in body.iter(qn("m:r")):
@@ -186,7 +233,7 @@ for mr in body.iter(qn("m:r")):
     rpr.insert(0, el("w:rFonts", w_ascii="Cambria Math", w_hAnsi="Cambria Math", w_cs="Cambria Math", w_eastAsia="Cambria Math"))
     for tag in ("w:sz", "w:szCs"):
         for e in rpr.findall(qn(tag)): rpr.remove(e)
-    rpr.append(el("w:sz", w_val="20")); rpr.append(el("w:szCs", w_val="20"))
+    rpr.append(el("w:szCs", w_val="20"))
 # numbered display equations -> borderless 3-column table
 TW = int(round((15.24 - 2.54 - 1.78) / 2.54 * 1440))   # text width in twips
 SIDE = 620
