@@ -100,7 +100,7 @@ for t in d.tables:
     for j in range(ncol):
         col = [r[j] for r in rows if j < len(r)]
         longest_word = max(len(w) for c in col for w in (c.split() or [""]))
-        wts.append(max(1.3 * longest_word + 3, 7, 0.8 * min(max(len(c) for c in col), 18)))
+        wts.append(max(1.3 * longest_word + 3, 7, 1.0 * min(max(len(c) for c in col), 14)))
     widths = [int(TWX * w / sum(wts)) for w in wts]
     widths[-1] += TWX - sum(widths)
     tblPr = t._tbl.tblPr
@@ -243,7 +243,12 @@ for p in list(body.iter(qn("w:p"))):
     tr.append(cell(cols[1], [omp], "center"))
     tr.append(cell(cols[2], [num], "right"))
     tbl.append(tr)
-    p.addprevious(tbl); p.getparent().remove(p)
+    p.addprevious(tbl)
+    nxt = p.getnext()
+    p.getparent().remove(p)
+    if nxt is not None and nxt.tag == qn("w:p"):   # a little air below each equation
+        from docx.text.paragraph import Paragraph
+        Paragraph(nxt, None).paragraph_format.space_before = Pt(6)
     neq += 1
 print("equations laid out:", neq)
 d.save(out)
