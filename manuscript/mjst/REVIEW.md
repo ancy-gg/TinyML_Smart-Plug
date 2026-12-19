@@ -83,7 +83,7 @@ Scripts: `analysis/header_forest.py`, `analysis/eval_deployed.py`, `analysis/eve
 
 ## Open items for Francis
 - Electrode material and gap travel of the arc generator.
-- Model numbers for the Ingco clamp meter and the IR thermometer; the maker of the TTC05103JSY thermistor; the maker of the ZMPT101B.
+- Done (Dec 19 2026): clamp meter = Ingco 600 A, IR thermometer = Fluke (exact models not recorded; the testing sheets name only the brands); TTC05103JSY = Thinking Electronic (Taiwan); ZMPT101B = Qingxian Zeming Langxi Electronic (China).
 - A citable BFP statistic. The thesis uses a GMA News article (27.09%), and MJST does not accept news sources.
 - Corresponding author e-mail.
 
