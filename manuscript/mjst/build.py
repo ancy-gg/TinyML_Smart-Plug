@@ -91,9 +91,52 @@ for t in d.tables:
             for p in cell.paragraphs:
                 p.paragraph_format.line_spacing = 1.0; p.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.LEFT
                 for r in p.runs: r.font.size = Pt(8)
+# fit every data table to the text width: fixed layout, columns weighted by content length
+TWX = int(round((15.24 - 2.54 - 1.78) / 2.54 * 1440))
+for t in d.tables:
+    rows = [[c.text for c in r.cells] for r in t.rows]
+    ncol = len(rows[0])
+    wts = []
+    for j in range(ncol):
+        col = [r[j] for r in rows if j < len(r)]
+        longest_word = max(len(w) for c in col for w in (c.split() or [""]))
+        wts.append(max(1.3 * longest_word + 3, 7, 0.8 * min(max(len(c) for c in col), 18)))
+    widths = [int(TWX * w / sum(wts)) for w in wts]
+    widths[-1] += TWX - sum(widths)
+    tblPr = t._tbl.tblPr
+    for tag in ("w:tblW", "w:tblLayout", "w:jc"):
+        for e in tblPr.findall(qn(tag)): tblPr.remove(e)
+    tw = tblPr.makeelement(qn("w:tblW"), {qn("w:w"): str(TWX), qn("w:type"): "dxa"})
+    style = tblPr.find(qn("w:tblStyle"))
+    (style.addnext(tw) if style is not None else tblPr.insert(0, tw))
+    tw.addnext(tblPr.makeelement(qn("w:jc"), {qn("w:val"): "center"}))
+    lay = tblPr.makeelement(qn("w:tblLayout"), {qn("w:type"): "fixed"})
+    bord = tblPr.find(qn("w:tblBorders"))
+    (bord.addnext(lay) if bord is not None else tblPr.append(lay))
+    look = tblPr.find(qn("w:tblLook"))
+    if look is not None: tblPr.remove(look); tblPr.append(look)
+    grid = t._tbl.find(qn("w:tblGrid"))
+    for gc, wv in zip(grid.findall(qn("w:gridCol")), widths): gc.set(qn("w:w"), str(wv))
+    for r in t.rows:
+        for j, cell in enumerate(r.cells):
+            tcPr = cell._tc.get_or_add_tcPr()
+            for e in tcPr.findall(qn("w:tcW")): tcPr.remove(e)
+            tcPr.insert(0, tcPr.makeelement(qn("w:tcW"), {qn("w:w"): str(widths[j]), qn("w:type"): "dxa"}))
+    # header row repeats and rows do not split across pages
+    for k, r in enumerate(t.rows):
+        trPr = r._tr.get_or_add_trPr()
+        trPr.append(trPr.makeelement(qn("w:cantSplit"), {}))
+        if k == 0: trPr.append(trPr.makeelement(qn("w:tblHeader"), {}))
+for t in d.tables:   # breathing room after each data table
+    nxt = t._tbl.getnext()
+    if nxt is not None and nxt.tag == qn("w:p"):
+        from docx.text.paragraph import Paragraph
+        Paragraph(nxt, None).paragraph_format.space_before = Pt(8)
 for p in d.paragraphs:
     if re.match(r"Table \d+\.", p.text):
         for r in p.runs: r.font.size = Pt(9)
+        p.paragraph_format.keep_with_next = True
+        p.paragraph_format.space_before = Pt(6)
 
 # 4) equations. Word needs a math font in settings (Cambria Math); without it, inline math
 # overlaps the surrounding text and display equations show as "[Equation]". Compatibility

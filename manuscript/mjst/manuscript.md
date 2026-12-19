@@ -41,7 +41,7 @@ $$f_0 = \frac{1}{2\pi\sqrt{R_1R_2C_1C_2}} \approx 9.98\ \text{kHz}, \tag{1}$$
 
 which is below the 13.5 kHz Nyquist frequency of the 27 kHz sampling rate. A 10 kΩ NTC thermistor (TTC05103JSY, Thinking Electronic Industrial, Taiwan) was bonded with thermal paste near the plug-side wire-contact region and insulated with Kapton and electrical tape to reduce the influence of ambient air.
 
-![Figure 1. System architecture of the TinyML smart plug. Protection decisions are made on the ESP32-S3; Firebase and the web app are used only for logging, labeling, and monitoring.](figures/system_architecture.png){width=95%}
+![Figure 1. System architecture of the TinyML smart plug. Protection decisions are made on the ESP32-S3; Firebase and the web app are used only for logging, labeling, and monitoring.](figures/system_architecture.png){width=100%}
 
 The protected outlet was switched by a 40 A solid-state relay. The relay command passed through a 74HC74 D flip-flop latch combined with an AND gate, so that the outlet could be energized only when neither the firmware fault latch nor the current-sensor short-circuit latch was set. Latching was necessary because opening the relay removes the fault from the sensors; without it, the device would cycle between closing and re-tripping. A fault remained latched until the user cleared it. An OLED display and a buzzer gave local alerts, and the firmware published telemetry to a Firebase database read by a progressive web app. The cloud link carried monitoring and labeling only; every protective decision was made on the microcontroller, so protection continued during network loss. Figure 2 shows the enclosed prototype.
 
@@ -123,17 +123,19 @@ The deployed pipeline was then evaluated live on the prototype (Figure 3b) with 
 
 Table 1 summarizes the revalidation. The current error of 0.178 A is small compared with the 4.5 A gap between the warning and trip thresholds, so it cannot by itself move a trial across a protection boundary. The voltage error of 3.91 V is adequate for supervising the supply. The 1.02 °C temperature error validates the thermistor only at its own location; how well it represents the contact spot is examined in the heating trials.
 
+Table 1. *Sensor revalidation against reference instruments (n = 10 points per channel).*
+
 | Channel | Range tested | MAE | RMSE |
 |:--|:--|:--|:--|
 | Voltage (V) | 181–249 | 3.910 | 3.94 |
 | Current (A) | 0.68–15.86 | 0.178 | 0.202 |
 | Temperature (°C) | 27.4–69.7 | 1.02 | 1.07 |
 
-Table 1. *Sensor revalidation against reference instruments (n = 10 points per channel).*
-
 ## Overload protection
 
 All five heavy-load trials raised the warning, and only Trial 4 tripped the relay (Table 2). Its mean current of 17.30 A remained above the 14.5 A criterion, and the 61.3 s latency matches the designed six 10 s steps. Trials 1, 3, and 5 had peaks near or above 14.5 A, but their 1 s averages did not stay above the criterion long enough to fill the score. This is the intended behavior. Transients and moderate overloads are reported to the user, and disconnection is reserved for persistent stress. Coordination with upstream breakers and formal time-current testing were outside the scope of this study.
+
+Table 2. *Overload trials.*
 
 | Trial | Load combination | Mean (A) | Peak (A) | Relay trip |
 |:--|:--|:--|:--|:--|
@@ -143,11 +145,11 @@ All five heavy-load trials raised the warning, and only Trial 4 tripped the rela
 | 4 | 1.3 kW kettle + water heater + 2 lamps | 17.30 | 19.73 | 61.3 s |
 | 5 | 1.3 kW kettle + water heater + 1 lamp | 14.42 | 16.23 | No |
 
-Table 2. *Overload trials.*
-
 ## Socket-heating protection
 
 Table 3 and Figure 4 show that socket condition changed the thermal outcome at the same current. To compare heating rates, the time for each socket's thermistor to reach a common 38.2 °C reading was recorded. At about 9 A, the corroded socket reached it in 48 min, compared with 100 min for the normal socket. At about 11 A, the times were 7 min and 54 min. The relay trip times followed the same order: 52 min versus 120 min at about 9 A, 7 min versus 58 min at about 11 A, and 5 min versus 46 min at about 13 A. At about 7 A, only the corroded socket tripped (105 min). In the most severe case (about 13 A, corroded), the relay opened after 5 min, by which time the infrared terminal reading was already 56.0 °C.
+
+Table 3. *Socket-heating protection trials. WH = water heater; a dash means the level was not reached. Readings were logged every 1 to 5 min, so the trip time is the last logged reading before the relay opened; the trip occurred within the following interval, which is why some estimates at the last reading are just below 40.0 °C.*
 
 | Load | Socket | Mean (A) | Time to 38.2 °C (min) | Trip time (min) | Estimate at last reading (°C) | IR terminal (°C) |
 |:--|:--|:--|:--|:--|:--|:--|
@@ -161,8 +163,6 @@ Table 3 and Figure 4 show that socket condition changed the thermal outcome at t
 | WH + 3 lamps | Corroded | 11.14 | 7 | 7 | 39.7 | 55.0 |
 | WH + 4 lamps | Normal | 13.02 | 44 | 46 | 39.9 | 45.0 |
 | WH + 4 lamps | Corroded | 13.08 | 5 | 5 | 40.0 | 56.0 |
-
-Table 3. *Socket-heating protection trials. WH = water heater; a dash means the level was not reached. Readings were logged every 1 to 5 min, so the trip time is the last logged reading before the relay opened; the trip occurred within the following interval, which is why some estimates at the last reading are just below 40.0 °C.*
 
 
 
@@ -178,13 +178,13 @@ Two conclusions follow. First, at matched current the corroded socket heated rou
 
 Table 4 gives the trial-level results of the deployed pipeline. It detected 96 of 100 arc trials and tripped once in 100 normal trials, for 97.50% accuracy, 98.97% precision, 96.00% recall, and an F1-score of 97.46%. On the five training appliances, the pipeline missed one arc and produced no false trips. On the five unseen appliances, it missed three arcs and produced one false trip. The drop in recall from 98% to 94% indicates how the detector may generalize to new appliances within the three trained families. It says nothing about rectifier, phase-controlled, or mixed loads, on which arc trips are disabled.
 
+Table 4. *Trial-level series arc results (10 arc and 10 normal trials per appliance).*
+
 | Group | TP | FN | FP | TN | Accuracy (%) | Precision (%) | Recall (%) | F1 (%) |
 |:--|:--|:--|:--|:--|:--|:--|:--|:--|
 | Seen in training | 49 | 1 | 0 | 50 | 99.00 | 100.00 | 98.00 | 98.99 |
 | Unseen in training | 47 | 3 | 1 | 49 | 96.00 | 97.92 | 94.00 | 95.92 |
 | All | 96 | 4 | 1 | 99 | 97.50 | 98.97 | 96.00 | 97.46 |
-
-Table 4. *Trial-level series arc results (10 arc and 10 normal trials per appliance).*
 
 Every error came from a brushed or universal motor. The handheld vacuum, vacuum cleaner, angle grinder, and bench cutter each missed one arc, and the impact drill produced the only false trip. All resistive loads and the inductive fan were classified perfectly. This pattern agrees with the physics of the features. Commutation in brushed motors produces harmonic content, spectral flux, and current irregularity in healthy operation, which overlap with the disturbance features, while a resistive load has a clean waveform in which conduction gaps stand out. Load context reduces this overlap but cannot remove it with the present data, in line with load-monitoring studies showing wide variation of current signatures within a family [@Medico2020PLAID; @Shareef2023NILM].
 
