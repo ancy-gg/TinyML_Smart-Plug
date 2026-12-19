@@ -60,7 +60,9 @@ d.save(ref)
 # 2) mark author notes, run pandoc
 src = (here / "manuscript.md").read_text(encoding="utf-8")
 src = re.sub(r"\[\[AUTHOR:\s*(.*?)\]\]", lambda m: "[**AUTHOR NOTE:** " + m.group(1) + "]{custom-style=\"AuthorNote\"}", src, flags=re.S)
-src = re.sub(r"\$\$(.*?)\s*\\tag\{(\d+)\}\s*\$\$", lambda m: "EQSTART $" + m.group(1).strip() + "$ EQNUM" + m.group(2) + "EQEND", src, flags=re.S)
+# Display equations become "EQNUMn $$...$$" paragraphs; step 3 turns each into a borderless
+# table row: [spacer | centred display equation | (n) at the right margin].
+src = re.sub(r"\$\$(.*?)\s*\\tag\{(\d+)\}\s*\$\$", lambda m: "EQNUM" + m.group(2) + "EQEND $$" + m.group(1).strip() + "$$", src, flags=re.S)
 tmp = here / "_build.md"; tmp.write_text(src, encoding="utf-8")
 out = here / "MJST_Manuscript_TinyML_Smart_Plug.docx"
 subprocess.run(["pandoc", str(tmp.name), "-o", str(out.name), "--citeproc", "--reference-doc", "reference.docx",
@@ -89,28 +91,117 @@ for t in d.tables:
             for p in cell.paragraphs:
                 p.paragraph_format.line_spacing = 1.0; p.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.LEFT
                 for r in p.runs: r.font.size = Pt(8)
-from docx.enum.text import WD_TAB_ALIGNMENT
-textw = Cm(15.24 - 2.54 - 1.78)
 for p in d.paragraphs:
-    if "EQSTART" in p.text:
-        ts = p._p.findall(".//" + qn("w:t"))
-        for t in ts:
-            if t.text and "EQSTART" in t.text:
-                t.text = t.text.replace("EQSTART", "").lstrip()
-                r = t.getparent(); tab = r.makeelement(qn("w:tab"), {}); r.insert(list(r).index(t), tab)
-            if t.text and "EQNUM" in t.text:
-                m = re.search(r"EQNUM(\d+)EQEND", t.text)
-                t.text = "(" + m.group(1) + ")"
-                r = t.getparent(); tab = r.makeelement(qn("w:tab"), {}); r.insert(list(r).index(t), tab)
-        for t in ts:
-            if t.text is not None and t.text.strip() == "" and t.getparent().find(qn("w:tab")) is None:
-                t.text = ""
-        pf = p.paragraph_format
-        pf.alignment = WD_ALIGN_PARAGRAPH.LEFT
-        pf.tab_stops.add_tab_stop(int(textw / 2), WD_TAB_ALIGNMENT.CENTER)
-        pf.tab_stops.add_tab_stop(int(textw), WD_TAB_ALIGNMENT.RIGHT)
-        pf.space_before = Pt(4); pf.space_after = Pt(4)
     if re.match(r"Table \d+\.", p.text):
         for r in p.runs: r.font.size = Pt(9)
+
+# 4) equations. Word needs a math font in settings (Cambria Math); without it, inline math
+# overlaps the surrounding text and display equations show as "[Equation]". Compatibility
+# mode 15 keeps Word from opening the file in Compatibility Mode.
+import copy
+from lxml import etree
+W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+M = "http://schemas.openxmlformats.org/officeDocument/2006/math"
+def el(tag, **attrs):
+    ns, name = tag.split(":")
+    e = etree.Element("{%s}%s" % (W if ns == "w" else M, name))
+    for k, v in attrs.items():
+        kns, kname = k.split("_", 1)
+        e.set("{%s}%s" % (W if kns == "w" else M, kname), v)
+    return e
+st = d.settings.element
+for tag in ("w:compat", "m:mathPr"):
+    for old in st.findall(qn(tag)): st.remove(old)
+compat = el("w:compat")
+for name, val in (("compatibilityMode", "15"), ("overrideTableStyleFontSizeAndJustification", "1"),
+                  ("enableOpenTypeFeatures", "1"), ("doNotFlipMirrorIndents", "1")):
+    compat.append(el("w:compatSetting", w_name=name, w_uri="http://schemas.microsoft.com/office/word", w_val=val))
+mathPr = el("m:mathPr")
+for tag, val in (("m:mathFont", "Cambria Math"), ("m:brkBin", "before"), ("m:brkBinSub", "--"), ("m:smallFrac", "0")):
+    mathPr.append(el(tag, m_val=val))
+mathPr.append(el("m:dispDef"))
+for tag, val in (("m:lMargin", "0"), ("m:rMargin", "0"), ("m:defJc", "centerGroup")):
+    mathPr.append(el(tag, m_val=val))
+mathPr.append(el("m:wrapIndent", m_val="1440"))
+for tag, val in (("m:intLim", "subSup"), ("m:naryLim", "undOvr")):
+    mathPr.append(el(tag, m_val=val))
+rsids = st.find(qn("w:rsids"))
+anchor = rsids if rsids is not None else st.find(qn("w:themeFontLang"))
+if rsids is not None:
+    rsids.addprevious(compat); rsids.addnext(mathPr)
+else:
+    anchor.addprevious(compat); anchor.addprevious(mathPr)
+# every math run in Cambria Math, 10 pt
+body = d.element.body
+for mr in body.iter(qn("m:r")):
+    rpr = mr.find(qn("w:rPr"))
+    if rpr is None:
+        rpr = el("w:rPr")
+        mrpr = mr.find(qn("m:rPr"))
+        (mrpr.addnext(rpr) if mrpr is not None else mr.insert(0, rpr))
+    for f in rpr.findall(qn("w:rFonts")): rpr.remove(f)
+    rpr.insert(0, el("w:rFonts", w_ascii="Cambria Math", w_hAnsi="Cambria Math", w_cs="Cambria Math", w_eastAsia="Cambria Math"))
+    for tag in ("w:sz", "w:szCs"):
+        for e in rpr.findall(qn(tag)): rpr.remove(e)
+    rpr.append(el("w:sz", w_val="20")); rpr.append(el("w:szCs", w_val="20"))
+# numbered display equations -> borderless 3-column table
+TW = int(round((15.24 - 2.54 - 1.78) / 2.54 * 1440))   # text width in twips
+SIDE = 620
+cols = (SIDE, TW - 2 * SIDE, SIDE)
+def cell(width, content, jc):
+    tc = el("w:tc"); tcPr = el("w:tcPr"); tc.append(tcPr)
+    tcPr.append(el("w:tcW", w_w=str(width), w_type="dxa"))
+    tcPr.append(el("w:vAlign", w_val="center"))
+    pp = el("w:p"); ppr = el("w:pPr"); pp.append(ppr)
+    ppr.append(el("w:spacing", w_before="40", w_after="40", w_line="240", w_lineRule="auto"))
+    ppr.append(el("w:jc", w_val=jc))
+    for c in content: pp.append(c)
+    tc.append(pp); return tc
+neq = 0
+for p in list(body.iter(qn("w:p"))):
+    txt = "".join(t.text or "" for t in p.iter(qn("w:t")))
+    m = re.match(r"\s*EQNUM(\d+)EQEND", txt)
+    if not m: continue
+    omp = p.find(".//" + qn("m:oMathPara"))
+    if omp is None:   # pandoc puts display math in its own paragraph after the marker
+        nxt = p.getnext()
+        omp = nxt.find(".//" + qn("m:oMathPara")) if nxt is not None else None
+        assert omp is not None, "equation %s lost its display math" % m.group(1)
+        assert "".join(t.text or "" for t in nxt.iter(qn("w:t"))).strip() == "", "text beside equation " + m.group(1)
+        nxt.getparent().remove(nxt)
+    ppr = omp.find(qn("m:oMathParaPr"))
+    if ppr is None:
+        ppr = el("m:oMathParaPr"); omp.insert(0, ppr)
+    for j in ppr.findall(qn("m:jc")): ppr.remove(j)
+    ppr.append(el("m:jc", m_val="center"))
+    num = el("w:r"); rpr = el("w:rPr"); num.append(rpr)
+    rpr.append(el("w:rFonts", w_ascii="Times New Roman", w_hAnsi="Times New Roman", w_cs="Times New Roman"))
+    rpr.append(el("w:sz", w_val="20"))
+    t = el("w:t"); t.text = "(%s)" % m.group(1); num.append(t)
+    tbl = el("w:tbl"); tblPr = el("w:tblPr"); tbl.append(tblPr)
+    tblPr.append(el("w:tblW", w_w=str(TW), w_type="dxa"))
+    tblPr.append(el("w:jc", w_val="center"))
+    b = el("w:tblBorders")
+    for edge in ("top", "left", "bottom", "right", "insideH", "insideV"):
+        b.append(el("w:" + edge, w_val="nil"))
+    tblPr.append(b)
+    tblPr.append(el("w:tblLayout", w_type="fixed"))
+    mar = el("w:tblCellMar")
+    for edge in ("left", "right"):
+        mar.append(el("w:" + edge, w_w="0", w_type="dxa"))
+    tblPr.append(mar)
+    tblPr.append(el("w:tblLook", w_val="0000", w_firstRow="0", w_lastRow="0", w_firstColumn="0", w_lastColumn="0", w_noHBand="1", w_noVBand="1"))
+    grid = el("w:tblGrid")
+    for c in cols: grid.append(el("w:gridCol", w_w=str(c)))
+    tbl.append(grid)
+    tr = el("w:tr"); trPr = el("w:trPr"); tr.append(trPr)
+    trPr.append(el("w:cantSplit"))
+    tr.append(cell(cols[0], [], "left"))
+    tr.append(cell(cols[1], [omp], "center"))
+    tr.append(cell(cols[2], [num], "right"))
+    tbl.append(tr)
+    p.addprevious(tbl); p.getparent().remove(p)
+    neq += 1
+print("equations laid out:", neq)
 d.save(out)
 print("wrote", out)
