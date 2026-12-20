@@ -162,15 +162,13 @@ Table 3. *Socket-heating protection trials. WH = water heater; a dash means the 
 | WH + 4 lamps | Normal | 13.02 | 44 | 46 | 39.9 | 45.0 |
 | WH + 4 lamps | Corroded | 13.08 | 5 | 5 | 40.0 | 56.0 |
 
+Two conclusions follow. First, at matched current the corroded socket heated roughly two to eight times faster and reached a higher terminal temperature. This confirms that contact condition, and not current alone, determines the local thermal risk, consistent with poor-contact studies [@Zhang2021PoorContact; @Li2024PoorContact; @Hadziefendic2019PoorContacts]. A current-only protector would treat both sockets identically. Second, in every severe degraded case the infrared terminal reading exceeded both the thermistor reading and the estimate, by up to about 16 °C. This is the under-reading that motivated the compensated estimate and the conservative 40 °C threshold [@Wilson2012ContactSpot]. The thermal function is therefore a protection function, not a corrosion classifier. At 9 A and above, normal sockets eventually tripped as well, but the degraded socket reached the threshold sooner and hotter. The study does not claim that the estimate equals the true contact temperature. Its value is that it trips while the terminal is still in the 40–56 °C range, well before the ignition-level temperatures reported for glowing contacts [@Zhang2023GlowingContact].
 
-
-![](figures/socket_heating_11a.png){width=48%} ![](figures/socket_heating_13a.png){width=48%}
+![](figures/socket_heating.png){width=85%}
 
 ::: {custom-style="Image Caption"}
 Figure 4. Temperature trends for normal and corroded sockets at (a) about 11 A and (b) about 13 A, showing the thermistor reading, the estimated socket temperature, and the infrared terminal reference.
 :::
-
-Two conclusions follow. First, at matched current the corroded socket heated roughly two to eight times faster and reached a higher terminal temperature. This confirms that contact condition, and not current alone, determines the local thermal risk, consistent with poor-contact studies [@Zhang2021PoorContact; @Li2024PoorContact; @Hadziefendic2019PoorContacts]. A current-only protector would treat both sockets identically. Second, in every severe degraded case the infrared terminal reading exceeded both the thermistor reading and the estimate, by up to about 16 °C. This is the under-reading that motivated the compensated estimate and the conservative 40 °C threshold [@Wilson2012ContactSpot]. The thermal function is therefore a protection function, not a corrosion classifier. At 9 A and above, normal sockets eventually tripped as well, but the degraded socket reached the threshold sooner and hotter. The study does not claim that the estimate equals the true contact temperature. Its value is that it trips while the terminal is still in the 40–56 °C range, well before the ignition-level temperatures reported for glowing contacts [@Zhang2023GlowingContact].
 
 ## Series arc detection
 
