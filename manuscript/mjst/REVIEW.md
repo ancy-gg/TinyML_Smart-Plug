@@ -505,6 +505,46 @@ Only generated outputs (PDFs, the .docx, `build/`, `word/`), templates (ASEAN `b
   - For F12: Francis says the optimizer picked the deployed features, but none of the four saved sweep reports recommends the deployed six. Ask whether a sweep output that does exists outside the repo; otherwise describe the selection as iterative and manual, guided by the optimizer.
   - For the blanks: the rationale is sound and should go in the paper, together with the consequence that the training data contain no switching events (a limitation), and that the 1.6 s turn-on blank removes the frames the context model was trained on (F9 stands).
 
+## Francis's answers to the third-round questions (2026-12-20) and how they fit the repo
+
+Read this section, the Dec 18 answers above, and the findings before asking Francis anything. Several Dec 20 questions repeated things he had already answered on Dec 18 (model output visible while labelling, synthetic context runs, feature selection) or that the repo already shows (remote control, F7). Do not ask him again.
+
+- **Corresponding author:** Francis M. Peña, engr.francispena@gmail.com (in the manuscript).
+- **Arc generator (repo `arcstep/` plus his answer):**
+  - Electrodes: 18 AWG solid copper wire, chosen to resemble household copper wiring. Graphite was the first plan but was not used (cost and availability).
+  - The copper chars after use and sometimes welds shut, so the contacts were cleaned or replaced from time to time. The contacts were later put inside an enclosure for safety.
+  - Motion: a four-phase stepper, half-stepped through IN1–IN4 (GPIO 1–4) on a ULN-type driver. It is open loop, with no limit switch or position feedback.
+  - Travel: Francis says the moving electrode travels "roughly 200 mm, then it touches". The code cannot confirm a distance, because step count to mm depends on the mechanism. `TEST` makes one forward stroke of 320 half-steps at 320 µs per step, dwells 10 ms, and returns. Step count, speed and pause are MQTT sliders (1–1200 steps). Arcs form at both contact and separation.
+  - Controller: Francis remembers an ESP32-S3 SuperMini. `arcstep/platformio.ini` builds for `lolin_c3_mini`, an ESP32-C3 target, and an S3 board cannot run a C3 binary, so the board is probably an ESP32-C3 SuperMini. The paper says "ESP32 SuperMini board" until he confirms.
+  - Control: preset MQTT commands (TEST, TEST_REV, jog, and the sliders) from a phone or laptop dashboard through a cloud broker. F13 (credentials in the public repo) still stands.
+- **Which build ran the trials:** he does not know. He says acquisition and feature computation did not change across builds; the order was collect, train, deploy. F2 (the arc model itself changed between builds) still stands. The paper now says only that acquisition and feature code were unchanged.
+- **Context-model data (F1), with a conflict to resolve:**
+  - Dec 20, Francis asked not to call them synthetic. In his words, they are household appliances that could not be risked in the arc experiments, so only their normal operation was used, for the context model.
+  - The files themselves (20 `__start.csv` for the 55 W stand fan, refrigerator, 100 W dimmer and 65 W charger) show they were generated, not recorded:
+    - `notes = synthetic_15s_start`;
+    - exactly 500 rows at `frame_dt_ms = 30.0`;
+    - session epoch 2026-04-24, but committed 2026-04-15 in `5a030c4`;
+    - first-row `i_rms = 0.0`.
+  - On Dec 18 he also said they were made intentionally, because no real SMPS was available.
+  - Paper wording therefore avoids the word "synthetic", but must not say they were recorded. It says their start-up profiles were generated rather than recorded, and that these appliances got no arc trials. This is pending his confirmation.
+- **Arc labels (F15):**
+  - During each capture he counted the arcs he saw at the contact.
+  - Afterwards, in the PWA session viewer (`pwa/session.js`: `setArcMarkers`, arc editor, and the segment splitter that writes start/steady/arc CSVs per family, device and trial), he marked the centre of each evident spike or dip.
+  - Training adds soft-positive neighbours (`tinyml_common.py`, soft_neighbor_weight 0.30; see F10).
+  - `model_pred` is in the viewer's default series (Dec 18 answer), so F15 stands as a limitation. The paper now names a single annotator and per-frame traces.
+- **Remote control (F7):** confirmed and intended. The PWA switches the relay on and off, clears faults, and can trigger OTA, through Firebase `/controls/*_token`. It raises browser notifications on faults (`app.js` `showNotification`; the app must be running, there is no server push). The paper now describes remote switching, fault clearing and notifications, and lists access control as not evaluated.
+- **Sampling:** 27 kHz nominal, about 26.4 kHz measured; both are now in the paper. His rationale: the arc studies cited use about 8–10 kHz of content, and 27 kHz gives a 13.5 kHz Nyquist limit above the 9.98 kHz anti-aliasing cut-off.
+- **Heating log interval:** 1 to 15 min. Intervals lengthen once the temperature plateaus; this is now in the Table 3 caption.
+- **Feature selection (F12):** Francis says the optimizer chose them, possibly after he removed features he knew were confusing, and to check the training logs. The saved sweeps do not recommend the deployed six (F12). The paper makes no claim about how the features were chosen, so leave it that way.
+- **Uncertainty:** he agreed to 95% Wilson intervals. They are added to the arc results with a note that trials are not independent.
+- **Photos:**
+  - The LaTeX folder images (`G:\My Drive\ADNU\Thesis\TinyML Smart Plug\Manuscript (LaTeX)`) are the same low resolution as the repo's.
+  - Full-size 4096×3072 originals are on his phone (Phone Link folder `C:\Users\Ancy\CrossDevice\V2441\...\DCIM\Camera`):
+    - enclosure: IMG_20260422_175432 and _175442;
+    - heating bench: IMG_20260415_165707 and _165709 (face and motorcycle plate must be blurred);
+    - arc bench: IMG_20260414_113521 and _113525.
+  - He approved copying only those six. Never open other phone or cloud files without asking.
+
 ## Build and date timeline (reconstructed 2026-12-18)
 Sources: git history (all commits Mar 15 – May 19), the model headers at each commit, the raw CSV timestamps, and a read-only download of the Firebase `history` (759 status events, each tagged with `fw_version`) and `ml_sessions` metadata (92 sessions). Nothing was written to Firebase. Times are Philippine time (UTC+8).
 
