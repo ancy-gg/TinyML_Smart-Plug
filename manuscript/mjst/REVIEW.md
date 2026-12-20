@@ -526,7 +526,8 @@ Read this section, the Dec 18 answers above, and the findings before asking Fran
     - session epoch 2026-04-24, but committed 2026-04-15 in `5a030c4`;
     - first-row `i_rms = 0.0`.
   - On Dec 18 he also said they were made intentionally, because no real SMPS was available.
-  - Paper wording therefore avoids the word "synthetic", but must not say they were recorded. It says their start-up profiles were generated rather than recorded, and that these appliances got no arc trials. This is pending his confirmation.
+  - Paper wording therefore avoids the word "synthetic", but must not say they were recorded. It says their start-up profiles were generated rather than recorded, and that these appliances got no arc trials.
+  - **Decided (Dec 20, Francis):** drop the four appliances from the paper's data description. The paper now describes the resistive, inductive and brushed centroids as fitted to 30 recorded start-ups of six appliances (plus provisional 55 W fan profiles in the inductive centroid). It says the rectifier, phase and mixed centroids are provisional, were set up only to route such loads to desensitized arc thresholds, were not fitted to recorded appliances, and were not evaluated. Do not describe them as recorded.
 - **Arc labels (F15):**
   - During each capture he counted the arcs he saw at the contact.
   - Afterwards, in the PWA session viewer (`pwa/session.js`: `setArcMarkers`, arc editor, and the segment splitter that writes start/steady/arc CSVs per family, device and trial), he marked the centre of each evident spike or dip.
